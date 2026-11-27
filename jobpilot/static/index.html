@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobPilot</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Job<span>Pilot</span></div>
+  <nav id="tabs">
+    <button data-tab="jobs" class="active">Job pool</button>
+    <button data-tab="tracker">Applications</button>
+    <button data-tab="referrals">Referrals</button>
+    <button data-tab="profile">Profile</button>
+    <button data-tab="sources">Sources & settings</button>
+  </nav>
+  <div class="top-actions">
+    <span id="refresh-state" class="muted"></span>
+    <button id="btn-refresh" class="primary">↻ Fetch new jobs</button>
+  </div>
+</header>
+
+<div id="demo-banner" class="banner" hidden>
+  <b>Public demo with a made-up candidate and sample jobs.</b> AI calls, email import, editing and adding links are switched off here.
+  The full app runs on your own machine: <a id="demo-repo" href="#" target="_blank">get JobPilot on GitHub ↗</a>
+</div>
+<section id="stats" class="stats"></section>
+
+<main>
+  <!-- JOB POOL -->
+  <section id="tab-jobs" class="tab">
+    <div class="toolbar">
+      <input id="f-q" placeholder="Search title / company / location">
+      <select id="f-elig">
+        <option value="eligible,maybe">Eligible + maybe</option>
+        <option value="eligible">Eligible only</option>
+        <option value="">All eligibility</option>
+        <option value="ineligible">Not eligible</option>
+      </select>
+      <select id="f-status">
+        <option value="new,saved">To apply (new + saved)</option>
+        <option value="saved">Saved</option>
+        <option value="">All statuses</option>
+        <option value="skipped">Skipped</option>
+      </select>
+      <select id="f-sort">
+        <option value="deadline">Sort: deadline (soonest)</option>
+        <option value="new">Sort: newest found</option>
+        <option value="posted">Sort: posted date</option>
+        <option value="ats">Sort: ATS score</option>
+      </select>
+      <button id="btn-add" class="primary">+ Add job</button>
+    </div>
+    <div id="add-box" class="card" hidden>
+      <h3>Add jobs by link</h3>
+      <p class="muted">Paste <b>any number of links</b>, one per line: single job postings (LinkedIn, Naukri, Workday, company sites…) <b>or whole careers pages</b> (e.g. <code>boards.greenhouse.io/stripe</code>, <code>jobs.lever.co/x</code>, a Workday site, <code>x.keka.com/careers</code>, or a company's own careers page). Careers pages are added to your Sources and all their roles are fetched and filtered. For one job whose page can't be read, paste the JD below too.</p>
+      <textarea id="add-url" rows="4" placeholder="https://www.linkedin.com/jobs/view/…&#10;https://boards.greenhouse.io/databricks&#10;https://careers.somecompany.com"></textarea>
+      <div class="grid2">
+        <input id="add-deadline" type="date" title="Deadline (optional, single job only)">
+        <input id="add-title" placeholder="Title (optional, auto-detected)">
+        <input id="add-company" placeholder="Company (optional, auto-detected)">
+      </div>
+      <textarea id="add-desc" rows="5" placeholder="Job description (optional if the link works)"></textarea>
+      <label class="inline"><input type="checkbox" id="add-analyze" checked> Analyze the JD with AI (Groq/Claude key)</label>
+      <div class="row"><button id="add-submit" class="primary">Add to pool</button><button id="add-cancel">Cancel</button><span id="add-msg" class="muted"></span></div>
+      <div id="add-results"></div>
+    </div>
+    <div class="table-wrap"><table class="jobs">
+      <thead><tr><th>Deadline</th><th>Role</th><th>Company</th><th>Location</th><th>Eligibility</th><th>ATS</th><th>Source</th><th>Status</th></tr></thead>
+      <tbody id="jobs-body"></tbody>
+    </table></div>
+    <p id="jobs-empty" class="empty" hidden>No jobs yet. Fill in your <b>Profile</b>, pick companies in <b>Sources</b>, then hit <b>Fetch new jobs</b>.</p>
+  </section>
+
+  <!-- TRACKER -->
+  <section id="tab-tracker" class="tab" hidden>
+    <div id="board" class="board"></div>
+  </section>
+
+  <!-- REFERRALS -->
+  <section id="tab-referrals" class="tab" hidden>
+    <div class="card">
+      <h3>Your network</h3>
+      <p class="muted">Import your LinkedIn connections: LinkedIn → Settings → Data privacy → <i>Get a copy of your data</i> → <b>Connections</b>. You get <code>Connections.csv</code> by email in ~10 minutes. JobPilot matches them to companies in your job pool.</p>
+      <div class="row"><input type="file" id="csv-file" accept=".csv"><button id="csv-import" class="primary">Import CSV</button><span id="csv-msg" class="muted"></span></div>
+      <div class="row"><input id="c-search" placeholder="Search all contacts by name/company"></div>
+      <div id="c-results"></div>
+    </div>
+    <h3>Referral leads for companies you're targeting</h3>
+    <div id="leads"></div>
+  </section>
+
+  <!-- PROFILE -->
+  <section id="tab-profile" class="tab" hidden>
+    <div class="card">
+      <h3>Resume</h3>
+      <p class="muted">Upload a PDF/DOCX. It's used for ATS scoring and tailoring, and the extension attaches it to upload fields. With an API key, <b>Upload & auto-fill profile</b> fills the blank fields below from your resume.</p>
+      <div class="row"><input type="file" id="resume-file" accept=".pdf,.docx,.txt"><button id="resume-upload">Upload</button><button id="resume-parse" class="primary">Upload & auto-fill profile</button><span id="resume-msg" class="muted"></span></div>
+    </div>
+    <div id="profile-form"></div>
+    <div class="sticky-save"><button id="profile-save" class="primary">Save profile</button><span id="profile-msg" class="muted"></span></div>
+  </section>
+
+  <!-- SOURCES -->
+  <section id="tab-sources" class="tab" hidden>
+    <div class="card">
+      <h3>Eligibility screening</h3>
+      <label class="inline"><input type="checkbox" id="s-skip"> Don't save jobs that are clearly not eligible (needs more experience, other batches, level II+ titles, students-only, other countries)</label>
+      <label class="inline"><input type="checkbox" id="s-screen"> After each fetch, let AI read the job descriptions the rules couldn't decide ("maybe" jobs). Free with Groq</label>
+      <div class="row"><label style="display:flex;gap:6px;align-items:center">Max per fetch <input id="s-screen-max" type="number" min="1" style="width:80px"></label>
+        <button id="s-screen-now">Screen "maybe" jobs now</button><span id="screen-msg" class="muted"></span></div>
+      <details><summary class="muted">Jobs skipped as not eligible</summary><div id="skipped-list" class="log"></div></details>
+    </div>
+    <div class="card">
+      <h3>AI providers</h3>
+      <p class="muted"><b>Groq</b> (free tier at console.groq.com/keys) handles quick, structured work: screening JDs, eligibility deep-checks, parsing your resume, short form answers. <b>Claude</b> writes better for tailoring bullets and cover letters, and is required for web research. With <b>Auto</b>, each task goes to the best key you have. Keys are stored only in <code>data/settings.json</code> on this machine.</p>
+      <div class="grid2">
+        <label>Provider <select id="s-provider"><option value="auto">Auto (Groq for quick tasks, Claude for writing)</option><option value="groq">Groq for everything possible</option><option value="claude">Claude for everything</option></select></label>
+        <label>Groq API key <input id="s-groq" type="password" placeholder="gsk_…"></label>
+        <label>Groq model <input id="s-groq-model" list="groq-models"><datalist id="groq-models"></datalist></label>
+        <div class="row"><button id="s-groq-load">Test key & load models</button></div>
+        <label>Claude API key <input id="s-key" type="password" placeholder="sk-ant-…"></label>
+        <label>Claude model <input id="s-model"></label>
+        <label>Auto-refresh every (hours) <input id="s-hours" type="number" min="1"></label>
+        <label>Estimate deadline as posted + N days (when none stated) <input id="s-est" type="number" min="1"></label>
+        <label class="inline"><input type="checkbox" id="s-auto"> Auto-refresh while JobPilot is running</label>
+      </div>
+      <div id="routing" class="muted"></div>
+      <div class="row"><button id="settings-save" class="primary">Save settings</button><span id="settings-msg" class="muted"></span></div>
+    </div>
+    <div class="card">
+      <h3>Job-alert emails (LinkedIn, Naukri, Indeed, Glassdoor, Workday alerts…)</h3>
+      <p class="muted">New jobs from alert emails land in your pool within minutes. JobPilot reads <b>one Gmail label</b>, read-only, and never sends, deletes or marks anything.</p>
+      <ol class="muted" style="margin:4px 0 8px 18px;padding:0">
+        <li>In Gmail, open a LinkedIn job-alert email → <b>⋮ → Filter messages like this</b> → <b>Create filter</b> → tick <b>Apply the label</b> → New label <code>JobPilot</code> (optionally <b>Skip the Inbox</b>) → tick <b>Also apply to matching conversations</b>. Repeat for Naukri / Indeed / Workday alert senders.</li>
+        <li>Turn on 2-Step Verification, then create an App Password at <code>myaccount.google.com/apppasswords</code>. It's a separate 16-character password you can revoke anytime. Never use your normal Google password here.</li>
+        <li>Enter both below, click <b>Test connection</b>, then tick <b>Enabled</b> and save.</li>
+      </ol>
+      <div class="grid2">
+        <label>Email address <input id="e-user" placeholder="you@gmail.com" autocomplete="off"></label>
+        <label>App Password <input id="e-pass" type="password" placeholder="xxxx xxxx xxxx xxxx" autocomplete="new-password"></label>
+        <label>Label / folder <input id="e-label"></label>
+        <label>Check every (minutes) <input id="e-mins" type="number" min="1"></label>
+        <label>IMAP server <input id="e-host"></label>
+        <label class="inline"><input type="checkbox" id="e-on"> Enabled</label>
+      </div>
+      <div class="row"><button id="e-save" class="primary">Save</button><button id="e-test">Test connection</button><button id="e-poll">Check now</button><span id="e-msg" class="muted"></span></div>
+      <div id="e-recent" class="muted"></div>
+    </div>
+    <div class="card">
+      <h3>Company career boards (one per line)</h3>
+      <p class="muted">Use the slug from the company's careers URL. Examples: <code>boards.greenhouse.io/<b>stripe</b></code>, <code>jobs.lever.co/<b>palantir</b></code>, <code>jobs.ashbyhq.com/<b>ramp</b></code>, <code>jobs.smartrecruiters.com/<b>Visa</b></code>, <code><b>company</b>.keka.com/careers</code>. For Workday paste the full careers-site URL, e.g. <code>https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite</code>.</p>
+      <div class="grid3" id="src-lists"></div>
+      <label>Workday search text <input id="src-wd-text" placeholder="e.g. software engineer"></label>
+      <label>Only keep titles containing any of (comma-separated) <input id="src-title"></label>
+    </div>
+    <div class="card">
+      <h3>Search LinkedIn / Indeed / Naukri / Glassdoor / Google Jobs</h3>
+      <p class="muted">Uses the open-source <a href="https://github.com/speedyapply/JobSpy" target="_blank">JobSpy</a> scraper. LinkedIn rate-limits heavy use, so keep results per site modest.</p>
+      <label class="inline"><input type="checkbox" id="srch-on"> Enabled</label>
+      <div class="grid2">
+        <label>Sites (comma) <input id="srch-sites"></label>
+        <label>Search terms (comma) <input id="srch-terms"></label>
+        <label>Locations (comma) <input id="srch-locs"></label>
+        <label>Indeed country <input id="srch-country"></label>
+        <label>Only jobs posted in last N hours <input id="srch-hours" type="number"></label>
+        <label>Results per site per search <input id="srch-n" type="number"></label>
+      </div>
+    </div>
+    <div class="row"><button id="sources-save" class="primary">Save sources</button><span id="sources-msg" class="muted"></span></div>
+    <div class="card"><h3>Fetch log</h3><pre id="fetch-log" class="log"></pre></div>
+  </section>
+</main>
+
+<!-- JOB DETAIL DRAWER -->
+<aside id="drawer" hidden>
+  <div class="drawer-head">
+    <div><h2 id="d-title"></h2><div id="d-sub" class="muted"></div></div>
+    <button id="d-close" class="ghost">✕</button>
+  </div>
+  <div id="d-body"></div>
+</aside>
+<div id="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

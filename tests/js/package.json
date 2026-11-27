@@ -1,0 +1,6 @@
+{
+  "name": "jobpilot-extension-tests",
+  "private": true,
+  "scripts": { "test": "node filler.test.js" },
+  "devDependencies": { "jsdom": "24.1.0" }
+}

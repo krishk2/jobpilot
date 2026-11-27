@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: pytest -q
+
+  demo-boots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-demo.txt
+      - name: Start demo and hit health + stats
+        env:
+          JOBPILOT_DEMO: "1"
+          JOBPILOT_DATA: /tmp/jobpilot-demo
+        run: |
+          uvicorn jobpilot.main:app --port 8000 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
+          curl -sf localhost:8000/api/stats | python -c "import sys, json; d = json.load(sys.stdin); assert d['demo'] and d['total'] > 0, d"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'X-JobPilot: 1' -H 'Content-Type: application/json' -d '{}' localhost:8000/api/settings)" = 403
+
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm test
