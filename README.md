@@ -4,7 +4,7 @@
 
 **An AI job-search agent for students and new grads.** It pulls roles from 10+ sources, reads every job description to decide whether you're actually eligible (experience, graduation batch, level, location), drops the ones you aren't, sorts the rest by deadline, scores your resume against each one, and fills application forms in one click.
 
-**Live demo:** _(link added after the Render deploy)_. It uses a made-up candidate and sample jobs, with AI calls switched off. &nbsp; [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/krishk2/jobpilot)
+**Live demo: [jobpilot-demo.onrender.com](https://jobpilot-demo.onrender.com)**. It uses a made-up candidate and sample jobs, with AI calls switched off. The first load can take about a minute while the free instance wakes up.
 
 | Job pool, sorted by deadline | One job: eligibility, resume match, tailoring |
 |---|---|
